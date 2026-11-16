@@ -70,9 +70,16 @@ Placeholders: `{gamedir}` (merged game dir), `{datapath}`, `{home}`.
 ## Build
 
 Requires: C++20 compiler, CMake, nlohmann-json, `fuse-overlayfs`, `findmnt`.
+## Compiling
 
-    cmake -B build
-    cmake --build build
+```bash
+cmake -B build \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS="-march=x86-64 -mtune=generic" \
+  -DCMAKE_CXX_FLAGS="-march=x86-64 -mtune=generic"
+cmake --build build --parallel
+```
+This way the executable works on all Versions of x86_64 architechture.
 
 ## Overlay test without the launcher
 
