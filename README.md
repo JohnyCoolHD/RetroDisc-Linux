@@ -67,81 +67,29 @@ Placeholders: `{gamedir}` (merged game dir), `{datapath}`, `{home}`.
 * RetroDisc waits for the game **and all its child processes** before it
   unmounts the overlay. A background daemon started by the game keeps it waiting.
 
-### Compiling
+## Build
 
-To build a binary targeting the x86-64-v1 baseline, use:
+Requires: C++20 compiler, CMake, `nlohmann-json`, `fuse-overlayfs`, `findmnt`, `curl`, `tar`, `zstd`, and `readelf`.
 
-```bash
-cmake -B build \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_FLAGS="-march=x86-64 -mtune=generic" \
-  -DCMAKE_CXX_FLAGS="-march=x86-64 -mtune=generic"
+### Compiling (x86-64-v1)
 
-cmake --build build --parallel
-```
-
-On most systems, this is sufficient.
-
-### Troubleshooting: Arch Linux, CachyOS and optimized system libraries
-
-Some distributions, including CachyOS, may use optimized system libraries or toolchains targeting x86-64-v2, v3, or v4 by default.
-
-In that case, setting `-march=x86-64` alone may not be sufficient: the linker can still include startup files or runtime libraries from the host system that have a higher ISA baseline.
-
-To avoid this, build against generic Arch Linux runtime libraries in a separate sysroot. This does not replace or modify the host system's installed libraries.
-
-1. Create `~/retrodisc-baseline/sysroot`.
-2. Download the generic Arch Linux packages for `glibc`, `libstdc++`, and `libgcc` without installing them.
-3. Extract their contents into the sysroot.
-4. Make sure the sysroot contains the generic runtime libraries and startup files under `usr/lib`.
-5. Create the loader symlink:
+To build RetroDisc for the original x86-64 baseline, use the included build script:
 
 ```bash
-mkdir -p ~/retrodisc-baseline/sysroot/lib64
-
-ln -sf ../usr/lib/ld-linux-x86-64.so.2 \
-  ~/retrodisc-baseline/sysroot/lib64/ld-linux-x86-64.so.2
+chmod +x build.sh
+./build.sh
 ```
 
-Build the project using the generic runtime:
+The script automatically downloads generic x86-64 runtime packages, prepares an isolated sysroot, configures the compiler and linker, and builds the executable.
 
-```bash
-SYSROOT="$HOME/retrodisc-baseline/sysroot"
+This avoids accidentally linking against optimized system libraries on distributions such as CachyOS.
 
-cmake -S . -B build-v1 \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_FLAGS="-march=x86-64 -mtune=generic" \
-  -DCMAKE_CXX_FLAGS="-march=x86-64 -mtune=generic" \
-  -DCMAKE_EXE_LINKER_FLAGS="-B$SYSROOT/usr/lib/ -L$SYSROOT/usr/lib/ -Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2" \
-  -DCMAKE_SHARED_LINKER_FLAGS="-B$SYSROOT/usr/lib/ -L$SYSROOT/usr/lib/"
-
-cmake --build build-v1 --parallel
-```
-
-The resulting executable is `build-v1/RetroDisc`.
-
-### Verify the executable
-
-```bash
-readelf -n build-v1/RetroDisc
-```
-
-The expected result is:
+The resulting executable is:
 
 ```text
-x86 ISA needed: x86-64-baseline
-x86 ISA used:   x86-64-baseline
+build-v1/RetroDisc
 ```
 
-Also inspect the dynamic dependencies:
+The script also verifies the executable's ISA requirements using `readelf` and aborts if a higher x86-64 ISA level is detected.
 
-```bash
-readelf -l build-v1/RetroDisc | grep interpreter
-readelf -d build-v1/RetroDisc | grep NEEDED
-```
-
-**Important:** The ISA check confirms the executable's instruction-set baseline. It does not by itself guarantee compatibility with every Linux distribution or every version of glibc and libstdc++. Test the executable on the oldest target system you intend to support.
-
-## Overlay test without the launcher
-
-    ./RetroDisc --datapath /tmp/test-card
+The resulting binary targets x86-64-v1 and is suitable for older x86-64 processors, provided the target system supplies compatible runtime dependencies.
